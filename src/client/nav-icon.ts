@@ -13,7 +13,9 @@ const MARKER = 'data-dsh-proxy-settings-nav'
 const ICON_SVG = "%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='16' y='16' width='6' height='6' rx='1'/%3E%3Crect x='2' y='16' width='6' height='6' rx='1'/%3E%3Crect x='9' y='2' width='6' height='6' rx='1'/%3E%3Cpath d='M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3'/%3E%3Cpath d='M12 12V8'/%3E%3C/svg%3E"
 
 export const navIconCss = `
-[${MARKER}] > svg:first-child { display: none; }
+/* Older shells render the SVG directly; newer shells wrap it in a decorative span. */
+[${MARKER}] > svg:first-child,
+[${MARKER}] > span[aria-hidden="true"]:first-child { display: none; }
 [${MARKER}]::before {
   content: '';
   flex: none;
