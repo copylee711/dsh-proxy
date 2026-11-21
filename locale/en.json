@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Proxy",
+    "description": "Global or per-model-provider HTTP(S) proxy routing, with system proxy detection and a connectivity check."
+  }
+}

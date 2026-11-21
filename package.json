@@ -1,7 +1,8 @@
 {
   "name": "@copylee/dsh-proxy",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "DeepSeek Harness 代理插件：在设置中配置全局 HTTP(S) 代理，或为单个 LLM 提供商单独配置代理 / 直连",
+  "icon": "assets/icon.svg",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -24,9 +25,12 @@
       "default": "./lib/index.js"
     },
     "./client": "./client/client.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
+    "locale/*.json",
+    "assets/icon.svg",
     "lib",
     "client",
     "cordis.patch.yml",
