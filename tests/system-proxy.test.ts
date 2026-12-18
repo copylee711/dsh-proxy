@@ -42,4 +42,34 @@ describe('status bridge', () => {
     await route.handler(request({ method: 'GET' }), res)
     expect(status).toBe(405)
   })
+  const invoke = async (route: ReturnType<typeof statusRoute>, req: IncomingMessage, peer?: object) => {
+    let status = 0, body = ''
+    const res = { writeHead: (code: number) => { status = code }, end: (value: string) => { body = value } } as unknown as ServerResponse
+    await route.handler(req, res, peer)
+    return { status, body }
+  }
+  const lanRequest = (headers: Record<string, string> = {}) => request({
+    socket: { remoteAddress: '192.168.1.50' },
+    headers: { host: '192.168.1.130:3080', origin: 'http://192.168.1.130:3080', ...headers },
+  })
+  const peer = { signal: new AbortController().signal }
+  it('allows a LAN request that carries an authenticated peer', async () => {
+    const route = statusRoute(async () => ({ url: 'http://localhost:7890', source: 'env HTTPS_PROXY' }))
+    const { status, body } = await invoke(route, lanRequest(), peer)
+    expect(status).toBe(200)
+    expect(body).toContain('localhost:7890')
+  })
+  it('rejects a LAN request without an authenticated peer', async () => {
+    const route = statusRoute(async () => null)
+    const { status } = await invoke(route, lanRequest())
+    expect(status).toBe(403)
+  })
+  it('rejects a cross-origin request even with an authenticated peer', async () => {
+    const route = statusRoute(async () => null)
+    const { status } = await invoke(route, lanRequest({ origin: 'https://evil.test' }), peer)
+    expect(status).toBe(403)
+  })
+  it('requires host authentication so admitted requests carry a peer', () => {
+    expect(statusRoute(async () => null).auth).toBe('required')
+  })
 })

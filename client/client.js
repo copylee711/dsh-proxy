@@ -474,7 +474,8 @@ window.__ModuleLoader__.load({
 			manual: "手动代理",
 			detected: "检测到系统代理：",
 			notDetected: "未检测到可用的系统 HTTP(S) 代理；将沿用启动设置。",
-			detectFailed: "系统代理检测不可用，请重试。",
+			detectFailed: "系统代理检测失败，请稍后重试。",
+			detectForbidden: "当前连接无权查询系统代理（远程访问需登录会话）。",
 			refresh: "重新检测",
 			proxyUrl: "代理地址",
 			proxyUrlPlaceholder: "http://127.0.0.1:7890",
@@ -518,7 +519,8 @@ window.__ModuleLoader__.load({
 			manual: "Manual proxy",
 			detected: "Detected system proxy: ",
 			notDetected: "No system HTTP(S) proxy detected; launch settings apply.",
-			detectFailed: "System proxy detection unavailable. Please retry.",
+			detectFailed: "System proxy detection failed. Please retry later.",
+			detectForbidden: "This connection cannot query the system proxy (remote access requires a signed-in session).",
 			refresh: "Detect again",
 			proxyUrl: "Proxy URL",
 			proxyUrlPlaceholder: "http://127.0.0.1:7890",
@@ -901,14 +903,18 @@ window.__ModuleLoader__.load({
 			const [newId, setNewId] = react.useState("");
 			const [system, setSystem] = react.useState(null);
 			const [detectError, setDetectError] = react.useState(false);
+			const [detectForbidden, setDetectForbidden] = react.useState(false);
 			const refreshSystem = react.useCallback(async () => {
 				try {
 					setSystem(await api.detect());
 					setDetectError(false);
-				} catch {
+					setDetectForbidden(false);
+				} catch (error) {
 					setDetectError(true);
+					setDetectForbidden(error instanceof Error && error.message === DETECT_FORBIDDEN);
 				}
 			}, [api]);
+			const detectText = detectForbidden ? t("detectForbidden") : t("detectFailed");
 			const needsSystem = draft.global.enabled && draft.global.mode === "system" || Object.values(draft.providers).some((entry) => entry.choice === "system");
 			react.useEffect(() => {
 				if (!needsSystem) return;
@@ -1010,7 +1016,7 @@ window.__ModuleLoader__.load({
 			})), draft.global.enabled && draft.global.mode === "system" ? h("div", { style: S.actions }, h("span", {
 				style: detectError ? S.error : S.hint,
 				role: "status"
-			}, detectError ? t("detectFailed") : system ? `${t("detected")}${system.url} (${system.source})` : t("notDetected")), h("button", {
+			}, detectError ? detectText : system ? `${t("detected")}${system.url} (${system.source})` : t("notDetected")), h("button", {
 				type: "button",
 				style: S.secondary,
 				onClick: () => {
@@ -1095,7 +1101,7 @@ window.__ModuleLoader__.load({
 						};
 					});
 				}
-			}) : null, choiceOf(row.id) === "system" ? h("span", { style: S.hint }, detectError ? t("detectFailed") : system ? `${t("detected")}${system.url}` : t("notDetected")) : null, errors[row.id] === void 0 ? null : h("div", { style: S.error }, t("invalid") + errors[row.id])))), h("div", { style: S.addRow }, h(ProviderPicker, {
+			}) : null, choiceOf(row.id) === "system" ? h("span", { style: detectError ? S.error : S.hint }, detectError ? detectText : system ? `${t("detected")}${system.url}` : t("notDetected")) : null, errors[row.id] === void 0 ? null : h("div", { style: S.error }, t("invalid") + errors[row.id])))), h("div", { style: S.addRow }, h(ProviderPicker, {
 				value: newId,
 				placeholder: t("addProviderPlaceholder"),
 				label: t("addProvider"),
@@ -1148,6 +1154,7 @@ window.__ModuleLoader__.load({
 			if (result.ok) return result.value;
 			throw new Error(result.error.message);
 		}
+		const DETECT_FORBIDDEN = "SYSTEM_PROXY_FORBIDDEN";
 		function createApi(ctx, t) {
 			return {
 				t,
@@ -1156,6 +1163,7 @@ window.__ModuleLoader__.load({
 						method: "POST",
 						credentials: "same-origin"
 					});
+					if (response.status === 403) throw new Error(DETECT_FORBIDDEN);
 					if (!response.ok) throw new Error("System proxy detection unavailable");
 					return unwrap(await response.json()).system;
 				},
