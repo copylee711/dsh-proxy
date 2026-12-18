@@ -97,9 +97,14 @@ function ProxySection({ api }: { api: Api }) {
   const [newId, setNewId] = React.useState('')
   const [system, setSystem] = React.useState<{ url: string; source: string } | null>(null)
   const [detectError, setDetectError] = React.useState(false)
+  const [detectForbidden, setDetectForbidden] = React.useState(false)
   const refreshSystem = React.useCallback(async () => {
-    try { setSystem(await api.detect()); setDetectError(false) } catch { setDetectError(true) }
+    try { setSystem(await api.detect()); setDetectError(false); setDetectForbidden(false) } catch (error) {
+      setDetectError(true)
+      setDetectForbidden(error instanceof Error && error.message === DETECT_FORBIDDEN)
+    }
   }, [api])
+  const detectText = detectForbidden ? t('detectForbidden') : t('detectFailed')
   const needsSystem = (draft.global.enabled && draft.global.mode === 'system') || Object.values(draft.providers).some(entry => entry.choice === 'system')
   React.useEffect(() => {
     if (!needsSystem) return
@@ -191,7 +196,7 @@ function ProxySection({ api }: { api: Api }) {
         }),
       ),
       draft.global.enabled && draft.global.mode === 'system' ? h('div', { style: S.actions },
-        h('span', { style: detectError ? S.error : S.hint, role: 'status' }, detectError ? t('detectFailed') : system ? `${t('detected')}${system.url} (${system.source})` : t('notDetected')),
+        h('span', { style: detectError ? S.error : S.hint, role: 'status' }, detectError ? detectText : system ? `${t('detected')}${system.url} (${system.source})` : t('notDetected')),
         h('button', { type: 'button', style: S.secondary, onClick: () => { void refreshSystem() } }, t('refresh')),
       ) : null,
       draft.global.mode !== 'system' ? h('label', { style: S.label },
@@ -237,7 +242,7 @@ function ProxySection({ api }: { api: Api }) {
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => { const value = event.target.value; edit(next => { next.providers[row.id] = { choice: 'proxy', url: value } }) },
             })
             : null,
-          choiceOf(row.id) === 'system' ? h('span', { style: S.hint }, detectError ? t('detectFailed') : system ? `${t('detected')}${system.url}` : t('notDetected')) : null,
+          choiceOf(row.id) === 'system' ? h('span', { style: detectError ? S.error : S.hint }, detectError ? detectText : system ? `${t('detected')}${system.url}` : t('notDetected')) : null,
           errors[row.id] === undefined ? null : h('div', { style: S.error }, t('invalid') + errors[row.id]),
         ),
       )),
@@ -277,11 +282,14 @@ function unwrap<V>(result: RemoteResult<V>): V {
   throw new Error(result.error.message)
 }
 
+const DETECT_FORBIDDEN = 'SYSTEM_PROXY_FORBIDDEN'
+
 function createApi(ctx: ClientContext, t: T): Api {
   return {
     t,
     async detect() {
       const response = await fetch('/api/dsh-proxy/proxy-status', { method: 'POST', credentials: 'same-origin' })
+      if (response.status === 403) throw new Error(DETECT_FORBIDDEN)
       if (!response.ok) throw new Error('System proxy detection unavailable')
       return unwrap(await response.json() as RemoteResult<{ system: { url: string; source: string } | null }>).system
     },
